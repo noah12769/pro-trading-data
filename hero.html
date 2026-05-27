@@ -1,0 +1,2924 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Protrading Data — Données tick institutionnelles</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: #0a0a0f;
+      color: #f0f0f5;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* ─────────────────────────────────────────────
+       LIQUID GLASS — exact spec
+    ───────────────────────────────────────────── */
+    .liquid-glass {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      border: none;
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(
+        180deg,
+        rgba(255,255,255,0.45) 0%,
+        rgba(255,255,255,0.15) 20%,
+        rgba(255,255,255,0)    40%,
+        rgba(255,255,255,0)    60%,
+        rgba(255,255,255,0.15) 80%,
+        rgba(255,255,255,0.45) 100%
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .liquid-glass-strong {
+      background: rgba(255,255,255,0.01);
+      background-blend-mode: luminosity;
+      backdrop-filter: blur(50px);
+      -webkit-backdrop-filter: blur(50px);
+      border: none;
+      box-shadow:
+        4px 4px 4px rgba(0,0,0,0.05),
+        inset 0 1px 1px rgba(255,255,255,0.15);
+      position: relative;
+      overflow: hidden;
+    }
+    .liquid-glass-strong::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(
+        180deg,
+        rgba(255,255,255,0.5)  0%,
+        rgba(255,255,255,0.2)  20%,
+        rgba(255,255,255,0)    40%,
+        rgba(255,255,255,0)    60%,
+        rgba(255,255,255,0.2)  80%,
+        rgba(255,255,255,0.5)  100%
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    /* ─────────────────────────────────────────────
+       NAVBAR — overflow:visible pour le dropdown
+    ───────────────────────────────────────────── */
+    nav {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: calc(100% - 48px);
+      max-width: 1400px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 9px 12px;
+      border-radius: 999px;
+      z-index: 200;
+      background: rgba(255,255,255,0.01);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      box-shadow: inset 0 1px 1px rgba(255,255,255,0.1);
+    }
+    nav::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      padding: 1.4px;
+      background: linear-gradient(
+        180deg,
+        rgba(255,255,255,0.45) 0%,
+        rgba(255,255,255,0.15) 20%,
+        rgba(255,255,255,0)    40%,
+        rgba(255,255,255,0)    60%,
+        rgba(255,255,255,0.15) 80%,
+        rgba(255,255,255,0.45) 100%
+      );
+      -webkit-mask:
+        linear-gradient(#fff 0 0) content-box,
+        linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+
+    .nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      text-decoration: none; position: relative; z-index: 1;
+    }
+    .logo-badge {
+      width: 34px; height: 34px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; overflow: hidden;
+    }
+    .logo-badge img { width: 22px; height: 22px; object-fit: contain; }
+    .logo-name {
+      font-size: 14px; font-weight: 600;
+      color: rgba(255,255,255,0.88); letter-spacing: -0.2px;
+    }
+    .nav-right {
+      display: flex; align-items: center; gap: 6px;
+      position: relative; z-index: 1;
+    }
+    .lang-wrap { position: relative; }
+    .btn-lang {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(255,255,255,0.82);
+      display: flex; align-items: center; justify-content: center;
+      border: none; cursor: pointer; transition: opacity 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-lang:hover { opacity: 0.85; }
+    .btn-lang svg { width: 17px; height: 17px; color: #0a0a0f; }
+    .lang-panel {
+      position: absolute;
+      top: calc(100% + 10px); right: 0;
+      min-width: 140px; border-radius: 14px; padding: 5px;
+      opacity: 0; visibility: hidden;
+      transform: translateY(-8px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+      background: rgba(15,15,28,0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.1);
+      box-shadow: 0 16px 40px rgba(0,0,0,0.5);
+      z-index: 300;
+    }
+    .lang-wrap.open .lang-panel {
+      opacity: 1; visibility: visible; transform: translateY(0) scale(1);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .lang-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 13px; border-radius: 9px;
+      font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.7);
+      cursor: pointer; transition: background 0.12s, color 0.12s;
+    }
+    .lang-item:hover { background: rgba(255,255,255,0.07); color: white; }
+    .lang-item.active { color: white; font-weight: 700; }
+    .lang-item .lang-flag { font-size: 16px; line-height: 1; }
+    .btn-account {
+      width: 34px; height: 34px; border-radius: 50%;
+      background: rgba(255,255,255,0.82);
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; transition: opacity 0.15s;
+      flex-shrink: 0;
+    }
+    .btn-account:hover { opacity: 0.85; }
+    .btn-account svg { width: 16px; height: 16px; color: #0a0a0f; }
+
+    /* Dropdown */
+    .dd-wrap { position: relative; }
+    .dd-trigger {
+      display: flex; align-items: center; gap: 5px;
+      padding: 7px 14px; border-radius: 999px;
+      font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.78);
+      cursor: pointer; user-select: none; transition: color 0.15s;
+    }
+    .dd-trigger:hover { color: white; }
+    .dd-chevron {
+      width: 13px; height: 13px; flex-shrink: 0;
+      transition: transform 0.22s cubic-bezier(.4,0,.2,1);
+    }
+    .dd-wrap.open .dd-chevron { transform: rotate(180deg); }
+    .dd-panel {
+      position: absolute;
+      top: calc(100% + 10px); right: 0;
+      min-width: 155px; border-radius: 14px; padding: 5px;
+      opacity: 0; visibility: hidden;
+      transform: translateY(-8px) scale(0.96);
+      transform-origin: top right;
+      transition: opacity 0.18s ease, transform 0.18s ease, visibility 0s linear 0.18s;
+    }
+    .dd-wrap.open .dd-panel {
+      opacity: 1; visibility: visible; transform: translateY(0) scale(1);
+      transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+    .dd-item {
+      padding: 9px 13px; border-radius: 9px;
+      font-size: 13px; font-weight: 500; color: rgba(255,255,255,0.72);
+      cursor: pointer; transition: background 0.12s, color 0.12s;
+    }
+    .dd-item:hover { background: rgba(255,255,255,0.07); color: white; }
+
+    .btn-cta {
+      padding: 7px 18px; border-radius: 999px;
+      font-size: 13px; font-weight: 600;
+      color: #0a0a0f;
+      background: rgba(255,255,255,0.82);
+      backdrop-filter: blur(6px);
+      cursor: pointer; transition: opacity 0.15s;
+    }
+    .btn-cta:hover { opacity: 0.85; }
+
+    /* ─────────────────────────────────────────────
+       HERO — ContainerScroll fidèle
+       La hauteur et le padding-top sont calculés par JS
+       pour que la card déborde toujours sur n'importe quel écran.
+    ───────────────────────────────────────────── */
+    .hero {
+      min-height: 80rem;
+      display: flex;
+      align-items: flex-start;
+      justify-content: center;
+      position: relative;
+      padding: 0 24px;
+    }
+
+    /* Décorations arrière-plan */
+    .hero-glow {
+      position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    }
+    .hero-glow::before {
+      content: '';
+      position: absolute; top: -10%; left: 50%; transform: translateX(-50%);
+      width: 900px; height: 600px;
+      background: radial-gradient(ellipse at center,
+        rgba(232,64,64,0.08) 0%, rgba(0,168,255,0.04) 35%, transparent 70%);
+    }
+    .hero-grid {
+      position: absolute; inset: 0; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,0.016) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,0.016) 1px, transparent 1px);
+      background-size: 64px 64px;
+      mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, black, transparent 75%);
+    }
+
+    /*
+      py-40 w-full relative + perspective: 1000px
+      padding-top calculé par JS selon viewport height
+    */
+    .hero-inner {
+      width: 100%;
+      max-width: 1400px;
+      padding: 0 0 80px;
+      position: relative;
+      perspective: 1000px;
+    }
+
+    /* Header — reçoit translateY: 0 → -100 */
+    .hero-title {
+      max-width: 1400px;
+      margin: 0 auto;
+      text-align: center;
+      padding: 0 24px;
+      /* translateY injecté par JS */
+    }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 5px 14px 5px 9px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 500; color: rgba(255,255,255,0.58);
+      margin-bottom: 24px; cursor: default;
+    }
+    .badge-dot {
+      width: 7px; height: 7px; border-radius: 50%;
+      background: #e84040; box-shadow: 0 0 8px #e84040; flex-shrink: 0;
+      animation: pulse-dot 2.6s ease-in-out infinite;
+    }
+    @keyframes pulse-dot {
+      0%,100% { opacity:1; box-shadow: 0 0 8px #e84040; }
+      50%      { opacity:.3; box-shadow: 0 0 3px #e84040; }
+    }
+
+    h1 {
+      font-size: clamp(40px, 5.5vw, 96px);
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: -3px;
+      color: white;
+      margin-bottom: 0;
+    }
+
+    /*
+      Card — max-w-5xl -mt-12 mx-auto h-[40rem]
+      rotateX: 20→0  |  scale: 1.05→1
+      transform-origin: 50% 50% (centre, comme Framer Motion par défaut)
+    */
+    .card-outer {
+      max-width: 1400px;
+      width: 100%;
+      margin: -48px auto 0;   /* -mt-12 */
+      height: 780px;
+      border-radius: 30px;
+      border: 4px solid #6C6C6C; /* iPad frame — identique à l'original Aceternity */
+      background: #222222;
+      padding: 8px;
+      /* box-shadow identique à l'original Aceternity */
+      box-shadow:
+        0 0   0px  rgba(0,0,0,.30),
+        0 9px  20px rgba(0,0,0,.29),
+        0 37px 37px rgba(0,0,0,.26),
+        0 84px 50px rgba(0,0,0,.15),
+        0 149px 60px rgba(0,0,0,.04),
+        0 233px 65px rgba(0,0,0,.01);
+      transform: rotateX(20deg) scale(1.05);
+      transform-origin: 50% 50%; /* centre — même défaut que Framer Motion */
+      will-change: transform;
+    }
+
+    /* Wrapper interne — overflow-hidden, bg zinc-900 équivalent */
+    .card-inner {
+      height: 100%; width: 100%;
+      overflow: hidden; border-radius: 24px;
+      background: #0f0f18;
+      display: flex; flex-direction: column;
+    }
+
+    /* ─── Dashboard interior ─── */
+    .card-chrome {
+      flex-shrink: 0;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 11px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      background: rgba(255,255,255,0.012);
+    }
+    .tl-row { display: flex; gap: 6px; align-items: center; }
+    .tl { width: 11px; height: 11px; border-radius: 50%; }
+    .tl-r { background: #ff5f57; }
+    .tl-y { background: #febc2e; }
+    .tl-g { background: #28c840; }
+    .chrome-title { font-size: 11px; font-weight: 500; color: rgba(255,255,255,0.25); letter-spacing: .15px; }
+    .chrome-tabs { display: flex; gap: 2px; }
+    .c-tab { font-size: 10.5px; font-weight: 500; padding: 3px 10px; border-radius: 6px; color: rgba(255,255,255,0.3); cursor: pointer; }
+    .c-tab.on { background: rgba(232,64,64,0.11); color: #e84040; }
+
+    .card-body {
+      flex: 1; min-height: 0;
+      padding: 13px 14px 14px;
+      display: flex; flex-direction: column; gap: 11px;
+    }
+
+    /* Tickers */
+    .tickers { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; flex-shrink: 0; }
+    .ticker {
+      background: #17171f; border: 1px solid rgba(255,255,255,0.042);
+      border-radius: 10px; padding: 10px 12px;
+    }
+    .t-pair { font-size: 9.5px; font-weight: 600; letter-spacing: .7px; color: rgba(255,255,255,0.3); text-transform: uppercase; margin-bottom: 5px; }
+    .t-price { font-size: 16px; font-weight: 700; color: white; font-variant-numeric: tabular-nums; letter-spacing: -.7px; line-height: 1; margin-bottom: 4px; }
+    .t-chg { font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; }
+    .up  { color: #e84040; }
+    .dn  { color: #ff4d6a; }
+
+    /* Chart — flex:1 pour remplir l'espace restant */
+    .chart-wrap {
+      flex: 1; min-height: 0;
+      background: rgba(0,0,0,0.22); border-radius: 10px;
+      padding: 11px 14px 8px;
+      display: flex; flex-direction: column;
+    }
+    .chart-label { font-size: 9.5px; font-weight: 600; color: rgba(255,255,255,0.22); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; flex-shrink: 0; }
+    .chart-svg { display: block; width: 100%; flex: 1; min-height: 0; }
+
+    /* Stats */
+    .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; flex-shrink: 0; }
+    .stat { background: #17171f; border: 1px solid rgba(255,255,255,0.042); border-radius: 10px; padding: 10px 12px; }
+    .s-lbl { font-size: 9.5px; font-weight: 600; color: rgba(255,255,255,0.28); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+    .s-val { font-size: 17px; font-weight: 700; color: white; font-variant-numeric: tabular-nums; letter-spacing: -.7px; line-height: 1; margin-bottom: 2px; }
+    .s-sub { font-size: 9px; color: rgba(255,255,255,0.22); }
+    .vol-bars { display: flex; align-items: flex-end; gap: 2px; height: 20px; margin-top: 5px; }
+    .vb { flex: 1; border-radius: 2px 2px 0 0; }
+
+    /* Spacer post-hero pour le scroll */
+    .spacer { height: 0px; background: #0a0a0f; }
+
+    /* ─────────────────────────────────────────────
+       TEXT REVEAL SECTION — InsightsSection
+    ───────────────────────────────────────────── */
+    .text-section {
+      background: #0a0a0f;
+      padding: 20px 24px 140px;
+    }
+    .text-section-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .text-label {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.9);
+      margin-bottom: 40px;
+    }
+    .reveal-p {
+      font-size: clamp(22px, 3.5vw, 42px);
+      font-weight: 500;
+      line-height: 1.45;
+      letter-spacing: -0.02em;
+      /* chars colorés par JS, couleur initiale définie inline */
+    }
+    .reveal-p .char {
+      display: inline;
+      transition: none; /* la couleur est interpolée frame par frame en JS */
+    }
+
+    /* ─────────────────────────────────────────────
+       PROOF BAR — logo marquee + guarantees
+    ───────────────────────────────────────────── */
+    .proofbar {
+      background: #0a0a0f;
+      padding: 44px 0 52px;
+      overflow: hidden;
+    }
+    /* Scrolling logo marquee — constrained to 1100px like other sections */
+    .proofbar-marquee {
+      position: relative;
+      overflow: hidden;
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 0 24px;
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, black 8%, black 92%, transparent 100%);
+      transform: translateZ(0);
+      margin-bottom: 36px;
+    }
+    .proofbar-marquee-track {
+      display: flex;
+      align-items: center;
+      width: max-content;
+      animation: proofbarScroll 22s linear infinite;
+    }
+    .proofbar-marquee-track:hover { animation-play-state: paused; }
+    @keyframes proofbarScroll {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+    .pml-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 0 36px;
+      white-space: nowrap;
+      border-right: 1px solid rgba(255,255,255,0.06);
+    }
+    .pml-logo {
+      width: 26px; height: 26px;
+      object-fit: contain;
+      border-radius: 6px;
+      filter: brightness(0.9);
+    }
+    .pml-name {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.5);
+      letter-spacing: -0.2px;
+    }
+    /* Guarantee pills */
+    .proofbar-checks {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 28px;
+      flex-wrap: wrap;
+    }
+    .pbi-check {
+      display: flex; align-items: center; gap: 7px;
+      font-size: 13px; font-weight: 600;
+      color: rgba(255,255,255,0.65);
+    }
+    .pbi-check-dot {
+      width: 17px; height: 17px; border-radius: 50%;
+      background: #00a8ff;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+
+    /* ─────────────────────────────────────────────
+       FEATURES SECTION — 5 cards (3 + 2)
+    ───────────────────────────────────────────── */
+    .features-section {
+      background: #0a0a0f;
+      padding: 100px 24px 120px;
+    }
+    .features-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .features-title {
+      font-size: clamp(28px, 3.5vw, 44px);
+      font-weight: 700;
+      color: white;
+      letter-spacing: -1.2px;
+      text-align: center;
+      margin-bottom: 56px;
+    }
+
+    /* Grid : 6 colonnes = LCM(3,2) → top 3 = span 2, bottom 2 = span 3 */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 14px;
+    }
+    .f-card {
+      grid-column: span 2;
+      border-radius: 18px;
+      background: rgba(255,255,255,0.10) !important; /* opacité visible */
+      display: flex;
+      flex-direction: column;
+      min-height: 460px;
+    }
+    .f-card:nth-child(4),
+    .f-card:nth-child(5) {
+      grid-column: span 3;
+      min-height: 480px;
+    }
+
+    /* Header de chaque card */
+    .f-card-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 18px 20px 14px;
+      flex-shrink: 0;
+    }
+    .f-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background: rgba(232,64,64,0.12);
+      border: 1px solid rgba(232,64,64,0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .f-icon svg {
+      width: 17px;
+      height: 17px;
+      color: #e84040;
+      stroke: #e84040;
+    }
+    .f-card-title {
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.88);
+      letter-spacing: -0.2px;
+    }
+
+    /* Zone image — flex:1 pour remplir l'espace restant */
+    .f-img-area {
+      flex: 1;
+      margin: 0 12px 12px;
+      border-radius: 10px;
+      background: rgba(0,0,0,0.35);
+      border: 1px dashed rgba(255,255,255,0.08);
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      min-height: 130px;
+    }
+    .f-img-area img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: top left;
+      display: block;
+    }
+    /* Hint visible seulement si pas d'image */
+    .f-img-area:not(:has(img[src])) .f-img-hint,
+    .f-img-area.empty .f-img-hint {
+      display: flex;
+    }
+    .f-img-hint {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      color: rgba(255,255,255,0.15);
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      pointer-events: none;
+    }
+    .f-img-hint svg {
+      width: 22px;
+      height: 22px;
+      opacity: 0.4;
+    }
+
+    /* ─────────────────────────────────────────────
+       APERÇU DES PERFORMANCES
+    ───────────────────────────────────────────── */
+    .perf-section {
+      background: #0a0a0f;
+      padding: 100px 24px 80px;
+    }
+    .perf-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .perf-title {
+      font-size: clamp(28px, 3.5vw, 44px);
+      font-weight: 700;
+      color: white;
+      letter-spacing: -1.2px;
+      text-align: center;
+      margin-bottom: 14px;
+    }
+    .perf-sub {
+      text-align: center;
+      font-size: 15px;
+      color: rgba(255,255,255,0.4);
+      margin-bottom: 52px;
+    }
+    .perf-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+    }
+    .perf-card {
+      border-radius: 18px;
+      background: rgba(255,255,255,0.10) !important;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+    }
+    .perf-placeholder {
+      border-radius: 18px;
+      border: 1.5px dashed rgba(255,255,255,0.12);
+      min-height: 560px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: rgba(255,255,255,0.25);
+      font-size: 13px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      background: rgba(255,255,255,0.02);
+    }
+    .perf-card-head {
+      padding: 20px 22px 16px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      flex-shrink: 0;
+    }
+    .perf-card-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 6px;
+    }
+    .perf-card-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: white;
+      letter-spacing: -0.2px;
+    }
+    .perf-card-body {
+      flex: 1;
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    /* Stats row */
+    .perf-stats-row {
+      display: flex;
+      gap: 16px;
+    }
+    .perf-stat {
+      flex: 1;
+      background: rgba(0,0,0,0.25);
+      border-radius: 10px;
+      padding: 12px 14px;
+    }
+    .perf-stat-label {
+      font-size: 9.5px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.28);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 5px;
+    }
+    .perf-stat-val {
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -0.8px;
+      color: white;
+    }
+    .perf-stat-val.up  { color: #e84040; }
+    .perf-stat-val.dn  { color: #ff4d6a; }
+    /* Mini sparkline SVG */
+    .perf-spark { width: 100%; height: 48px; display: block; }
+
+    /* ─────────────────────────────────────────────
+       TARIFICATION — AuroraPricing (3.txt)
+    ───────────────────────────────────────────── */
+    .pricing-section {
+      position: relative;
+      background: #030308;
+      padding: 120px 24px 140px;
+      overflow: hidden;
+    }
+
+    /* Aurora blobs en fond */
+    .aurora-wrap {
+      position: absolute;
+      inset: 0;
+      filter: blur(100px);
+      opacity: 0.18;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .aurora-blob-1 {
+      display: none;
+    }
+    .aurora-blob-2 {
+      display: none;
+    }
+    @keyframes aurora1 {
+      from { transform: translate(0,0) rotate(0deg); }
+      to   { transform: translate(120px,60px) rotate(180deg); }
+    }
+    @keyframes aurora2 {
+      from { transform: translate(0,0) rotate(0deg); }
+      to   { transform: translate(-120px,-60px) rotate(-180deg); }
+    }
+
+    .pricing-inner {
+      position: relative;
+      z-index: 1;
+      max-width: 1400px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 20px;
+      align-items: start;
+      text-align: left;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* Badge "Transparent Pricing" */
+    .pricing-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 16px;
+      border-radius: 999px;
+      background: rgba(0,168,255,0.08);
+      border: 1px solid rgba(0,168,255,0.25);
+      font-size: 13px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.85);
+      margin-bottom: 22px;
+    }
+    .pricing-eyebrow svg { width:15px; height:15px; color:#00a8ff; flex-shrink:0; }
+
+    .pricing-title {
+      font-size: clamp(32px, 4vw, 52px);
+      font-weight: 700;
+      color: white;
+      letter-spacing: -1.8px;
+      text-align: center;
+      margin-bottom: 52px;
+    }
+
+    /* Carte standard */
+    .p-card {
+      position: relative;
+      border-radius: 20px;
+      border: 1px solid rgba(255,255,255,0.08);
+      background: rgba(10,10,25,0.5);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      padding: 30px 26px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      transition: transform 0.3s cubic-bezier(.2,.8,.2,1);
+      /* entrance animation */
+      opacity: 0;
+      transform: translateY(24px);
+    }
+    .p-card.visible {
+      animation: cardIn 0.6s ease forwards;
+    }
+    .p-card.visible:nth-child(2) { animation-delay: 0.15s; }
+    .p-card.visible:nth-child(3) { animation-delay: 0.30s; }
+    @keyframes cardIn {
+      to { opacity:1; transform:translateY(0); }
+    }
+    .p-card:hover {
+      transform: translateY(-10px) scale(1.02);
+    }
+
+    /* Surcharge liquid-glass pour préserver les fonds de cartes */
+    .p-card.liquid-glass { background: rgba(10,10,25,0.5); }
+    .p-card.featured.liquid-glass { background: rgba(20,20,40,0.85); border-color: rgba(232,64,64,0.25); }
+    .testi-card.liquid-glass { background: rgba(12,12,28,0.6); }
+
+    /* Aurora hover glow sur les cartes */
+    .p-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, rgba(0,168,255,0.08), rgba(232,64,64,0.08));
+      opacity: 0;
+      transition: opacity 0.4s ease;
+      pointer-events: none;
+      border-radius: inherit;
+    }
+    .p-card:hover::after { opacity: 1; }
+    .p-card.featured::after {
+      background: linear-gradient(135deg, rgba(232,64,64,0.1), rgba(0,168,255,0.1));
+    }
+
+    /* Badge "MOST POPULAR" */
+    .p-popular {
+      position: absolute;
+      top: 0; right: 0;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: #0a0a0f;
+      background: #e84040;
+      padding: 5px 14px;
+      border-radius: 0 20px 0 10px;
+    }
+
+    .p-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: white;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+    .p-desc {
+      font-size: 13px;
+      color: rgba(255,255,255,0.38);
+      margin-bottom: 28px;
+      line-height: 1.5;
+    }
+    .p-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 5px;
+      margin-bottom: 4px;
+    }
+    .p-price {
+      font-size: 48px;
+      font-weight: 800;
+      color: white;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: -2.5px;
+      line-height: 1;
+    }
+    .p-period {
+      font-size: 15px;
+      font-weight: 500;
+      color: rgba(255,255,255,0.4);
+    }
+    .p-billing {
+      font-size: 12px;
+      color: rgba(255,255,255,0.28);
+      margin-bottom: 28px;
+    }
+    .p-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      margin-bottom: 30px;
+      flex: 1;
+    }
+    .p-features li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13.5px;
+      color: rgba(255,255,255,0.68);
+      line-height: 1.4;
+    }
+    .p-check {
+      width: 18px; height: 18px;
+      flex-shrink: 0;
+      margin-top: 1px;
+      color: #00a8ff;
+    }
+    .p-btn {
+      width: 100%;
+      padding: 13px;
+      border-radius: 10px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s, transform 0.15s;
+      letter-spacing: -0.1px;
+    }
+    .p-btn:hover { opacity: 0.85; transform: scale(0.99); }
+    .p-btn.standard {
+      background: rgba(255,255,255,0.08);
+      color: rgba(255,255,255,0.8);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .p-btn.featured-btn {
+      background: #00a8ff;
+      color: #0a0a0f;
+    }
+
+    /* ─────────────────────────────────────────────
+       FOUNDER SECTION
+    ───────────────────────────────────────────── */
+    .founder-section {
+      background: #07070f;
+      padding: 120px 24px 60px;
+    }
+    .founder-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: min(480px, 38%) 1fr;
+      gap: 72px;
+      align-items: start;
+    }
+    .founder-left-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .founder-photo-wrap {
+      width: 100%;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #111120;
+      aspect-ratio: 4/5;
+      position: relative;
+      box-shadow:
+        0 0 0 1px rgba(200,200,255,0.07),
+        0 0 48px rgba(160,160,255,0.09),
+        0 0 100px rgba(100,100,220,0.06),
+        0 32px 80px rgba(0,0,0,0.45);
+    }
+    .founder-photo-wrap img {
+      width: 100%; height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .founder-photo-placeholder {
+      width: 100%; height: 100%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 96px; opacity: 0.07;
+    }
+    .founder-name {
+      margin-top: 16px;
+      text-align: center;
+      font-size: 15px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.55);
+      letter-spacing: 0.03em;
+    }
+    .founder-right { overflow: hidden; }
+    .founder-quote {
+      font-size: clamp(22px, 2.8vw, 32px);
+      font-weight: 700;
+      color: white;
+      letter-spacing: -1px;
+      line-height: 1.25;
+      margin-bottom: 20px;
+    }
+    .founder-bio {
+      font-size: 15px;
+      color: rgba(255,255,255,0.52);
+      line-height: 1.7;
+      margin-bottom: 36px;
+    }
+    .founder-stats {
+      display: flex;
+      gap: 0;
+      border-top: 1px solid rgba(255,255,255,0.08);
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      padding: 20px 0;
+      margin-bottom: 36px;
+      overflow-x: auto;
+    }
+    .founder-stat {
+      flex: 1;
+      min-width: 90px;
+      padding: 0 16px;
+      border-right: 1px solid rgba(255,255,255,0.08);
+    }
+    .founder-stat:first-child { padding-left: 0; }
+    .founder-stat:last-child { border-right: none; }
+    .founder-stat-val {
+      font-size: 22px;
+      font-weight: 800;
+      color: white;
+      letter-spacing: -0.8px;
+      line-height: 1;
+    }
+    .founder-stat-val sup { font-size: 13px; font-weight: 600; }
+    .founder-stat-label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      color: rgba(255,255,255,0.3);
+      text-transform: uppercase;
+      margin-top: 5px;
+    }
+    /* ── Carousel infini ── */
+    .founder-proofs {
+      position: relative;
+      overflow: hidden;
+      width: 100%;
+      margin-top: 48px;
+      transform: translateZ(0);
+      -webkit-mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
+      mask-image: linear-gradient(to right, transparent 0%, black 6%, black 94%, transparent 100%);
+    }
+    .founder-proofs-track {
+      display: flex;
+      gap: 12px;
+      width: max-content;
+      animation: proofScroll 32s linear infinite;
+    }
+    .founder-proofs-track:hover { animation-play-state: paused; }
+    @keyframes proofScroll {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+    .founder-proof {
+      flex-shrink: 0;
+      width: 220px;
+      border-radius: 10px;
+      overflow: hidden;
+      background: #111120;
+      border: 1px solid rgba(255,255,255,0.06);
+      cursor: zoom-in;
+      transition: transform 0.2s ease, border-color 0.2s;
+    }
+    .founder-proof:hover {
+      transform: scale(1.03);
+      border-color: rgba(255,255,255,0.18);
+    }
+    .founder-proof img {
+      width: 100%;
+      display: block;
+      aspect-ratio: 16/10;
+      object-fit: cover;
+    }
+    .founder-proof-label {
+      padding: 6px 8px;
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: rgba(255,255,255,0.3);
+      text-transform: uppercase;
+    }
+    /* ── Lightbox ── */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+      cursor: zoom-out;
+    }
+    .lightbox.active {
+      opacity: 1;
+      visibility: visible;
+    }
+    .lightbox-img {
+      max-width: 88vw;
+      max-height: 84vh;
+      border-radius: 16px;
+      box-shadow: 0 40px 120px rgba(0,0,0,0.9);
+      transform: scale(0.88);
+      transition: transform 0.35s cubic-bezier(.2,.8,.2,1);
+      pointer-events: none;
+    }
+    .lightbox.active .lightbox-img {
+      transform: scale(1);
+    }
+    .lightbox-label {
+      position: absolute;
+      bottom: 32px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.4);
+      pointer-events: none;
+    }
+    .lightbox-close {
+      position: absolute;
+      top: 24px;
+      right: 28px;
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(255,255,255,0.08);
+      border-radius: 50%;
+      cursor: pointer;
+      font-size: 18px;
+      color: rgba(255,255,255,0.6);
+      transition: background 0.15s;
+    }
+    .lightbox-close:hover { background: rgba(255,255,255,0.15); }
+    .founder-disclaimer {
+      font-size: 11px;
+      color: rgba(255,255,255,0.2);
+      font-style: italic;
+      margin-top: 12px;
+      line-height: 1.5;
+    }
+
+    /* ─────────────────────────────────────────────
+       YOUTUBE SECTION
+    ───────────────────────────────────────────── */
+    .yt-section {
+      background: #050510;
+      padding: 120px 24px;
+      text-align: center;
+    }
+    .yt-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .yt-eyebrow {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 18px;
+    }
+    .yt-title {
+      font-size: clamp(28px, 4vw, 48px);
+      font-weight: 800;
+      color: white;
+      letter-spacing: -1.5px;
+      line-height: 1.15;
+      margin-bottom: 24px;
+    }
+    .yt-badges {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+    }
+    .yt-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .yt-badge.red {
+      background: rgba(255,60,60,0.08);
+      border: 1px solid rgba(255,60,60,0.2);
+      color: rgba(255,120,120,0.9);
+    }
+    .yt-badge.green {
+      background: rgba(61,232,176,0.06);
+      border: 1px solid rgba(61,232,176,0.2);
+      color: rgba(61,232,176,0.9);
+    }
+    .yt-badge.liquid-glass { border: none; }
+    .yt-bio {
+      font-size: 15px;
+      color: rgba(255,255,255,0.45);
+      line-height: 1.7;
+      max-width: 640px;
+      margin: 0 auto 48px;
+    }
+    .yt-videos {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+      text-align: left;
+      margin-bottom: 28px;
+    }
+    .yt-thumb {
+      border-radius: 14px;
+      overflow: hidden;
+      background: #111120;
+      border: 1px solid rgba(255,255,255,0.06);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.25s ease;
+    }
+    .yt-thumb:hover { transform: scale(1.02); }
+    .yt-thumb::after {
+      content: '';
+      position: absolute;
+      top: -40%; left: -30%;
+      width: 60%; height: 180%; z-index: 2;
+      background: linear-gradient(105deg, transparent 30%, rgba(255,255,255,0.07) 50%, transparent 70%);
+      transform: skewX(-15deg) translateX(-100%);
+      transition: transform 0.7s ease;
+      pointer-events: none;
+    }
+    .yt-thumb:hover::after { transform: skewX(-15deg) translateX(420%); }
+    .yt-thumb-img {
+      width: 100%;
+      aspect-ratio: 16/9;
+      background: linear-gradient(135deg, #1a1530 0%, #0d0a1e 100%);
+      display: flex; align-items: center; justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+    .yt-thumb-img::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, transparent 30%, rgba(5,5,15,0.72) 100%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    .yt-thumb-img svg.play-icon {
+      width: 52px; height: 52px;
+      background: rgba(255,255,255,0.15);
+      border-radius: 50%;
+      padding: 14px;
+      backdrop-filter: blur(6px);
+    }
+    .yt-thumb-bar {
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .yt-thumb-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: rgba(255,255,255,0.8);
+    }
+    .yt-thumb-channel {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      color: rgba(255,255,255,0.28);
+      text-transform: uppercase;
+    }
+    .yt-link {
+      font-size: 13px;
+      color: rgba(255,255,255,0.35);
+      text-decoration: none;
+      letter-spacing: 0.02em;
+      transition: color 0.15s;
+    }
+    .yt-link:hover { color: rgba(255,255,255,0.7); }
+
+    /* ─────────────────────────────────────────────
+       TESTIMONIALS SECTION
+    ───────────────────────────────────────────── */
+    .testi-section {
+      background: #07070f;
+      padding: 120px 24px;
+    }
+    .testi-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+    }
+    .testi-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .testi-heading {
+      font-size: clamp(26px, 3.5vw, 44px);
+      font-weight: 800;
+      color: white;
+      letter-spacing: -1.2px;
+      line-height: 1.15;
+      max-width: 640px;
+    }
+    .testi-sub {
+      font-size: 15px;
+      color: rgba(255,255,255,0.4);
+      line-height: 1.7;
+      max-width: 520px;
+    }
+    .testi-divider {
+      height: 1px;
+      background: rgba(255,255,255,0.07);
+      margin-bottom: 48px;
+    }
+    .testi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 20px;
+    }
+    .testi-card {
+      background: rgba(255,255,255,0.03);
+      border: 1px solid rgba(255,255,255,0.07);
+      border-radius: 18px;
+      padding: 26px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      position: relative;
+      overflow: hidden;
+      transition: border-color 0.3s ease, transform 0.3s ease;
+    }
+    .testi-card:hover {
+      border-color: rgba(255,255,255,0.18);
+      transform: translateY(-4px);
+    }
+    .testi-card::after {
+      content: '';
+      position: absolute;
+      top: -40%;
+      left: -30%;
+      width: 60%;
+      height: 180%;
+      background: linear-gradient(
+        105deg,
+        transparent 30%,
+        rgba(255,255,255,0.06) 50%,
+        transparent 70%
+      );
+      transform: skewX(-15deg) translateX(-100%);
+      transition: transform 0.65s ease;
+      pointer-events: none;
+    }
+    .testi-card:hover::after {
+      transform: skewX(-15deg) translateX(400%);
+    }
+    .testi-top {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .testi-avatar {
+      width: 44px; height: 44px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #1e2a3a, #111828);
+      border: 1px solid rgba(255,255,255,0.1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 17px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.6);
+      flex-shrink: 0;
+    }
+    .testi-name {
+      font-size: 15px;
+      font-weight: 700;
+      color: white;
+    }
+    .testi-role {
+      font-size: 11px;
+      font-family: 'Courier New', monospace;
+      color: rgba(255,255,255,0.3);
+      margin-top: 2px;
+    }
+    .testi-stars {
+      margin-left: auto;
+      color: #f59e0b;
+      font-size: 14px;
+      letter-spacing: 1px;
+    }
+    .testi-quote {
+      font-size: 14px;
+      color: rgba(255,255,255,0.6);
+      line-height: 1.65;
+      font-style: italic;
+    }
+    .testi-cert {
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0a0d18;
+      border: 1px solid rgba(255,255,255,0.06);
+    }
+    .testi-cert-header {
+      background: #111828;
+      padding: 14px 16px 10px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .testi-cert-logo {
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: 0.08em;
+      color: rgba(255,255,255,0.7);
+    }
+    .testi-cert-body {
+      padding: 16px;
+    }
+    .testi-cert-label {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      color: white;
+      text-transform: uppercase;
+      margin-bottom: 12px;
+    }
+    .testi-cert-name-label {
+      font-size: 9px;
+      color: rgba(255,255,255,0.3);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 3px;
+    }
+    .testi-cert-username {
+      font-size: 14px;
+      font-weight: 700;
+      color: rgba(255,255,255,0.9);
+      margin-bottom: 14px;
+    }
+    .testi-cert-amount-label {
+      font-size: 9px;
+      color: rgba(255,255,255,0.3);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    .testi-cert-amount {
+      font-size: 24px;
+      font-weight: 800;
+      color: #f0b429;
+      letter-spacing: -1px;
+    }
+    .testi-cert-footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 16px 14px;
+      border-top: 1px solid rgba(255,255,255,0.05);
+      margin-top: 8px;
+    }
+    .testi-cert-tag {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.25);
+    }
+    .testi-cert-tag span { color: rgba(255,255,255,0.5); }
+
+    /* ─────────────────────────────────────────────
+       FOOTER
+    ───────────────────────────────────────────── */
+    .site-footer {
+      background: #030308;
+      border-top: 1px solid rgba(255,255,255,0.06);
+      padding: 0 24px 36px;
+    }
+    .footer-cta {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 80px 0 72px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+      margin-bottom: 64px;
+      text-align: center;
+    }
+    .footer-cta-heading {
+      font-size: clamp(26px, 3.5vw, 44px);
+      font-weight: 800;
+      color: white;
+      letter-spacing: -1.5px;
+      margin-bottom: 10px;
+    }
+    .footer-cta-sub {
+      font-size: 14px;
+      color: rgba(255,255,255,0.36);
+      margin-bottom: 36px;
+    }
+    .footer-cta-btns {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+    .footer-cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 26px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      border: none;
+      transition: opacity 0.15s, transform 0.15s;
+      text-decoration: none;
+      letter-spacing: -0.2px;
+    }
+    .footer-cta-btn:hover { opacity: 0.88; transform: scale(0.98); }
+    .footer-cta-btn.primary {
+      background: rgba(255,255,255,0.88);
+      color: #0a0a0f;
+    }
+    .footer-cta-btn.secondary {
+      background: rgba(255,255,255,0.07);
+      color: rgba(255,255,255,0.45);
+      cursor: default;
+    }
+    .footer-cta-btn.secondary:hover { opacity: 1; transform: none; }
+    .footer-cta-soon {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      background: rgba(255,255,255,0.12);
+      border-radius: 999px;
+      padding: 2px 7px;
+      color: rgba(255,255,255,0.35);
+    }
+    .footer-inner {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1.6fr repeat(3, 1fr);
+      gap: 48px;
+      padding-bottom: 56px;
+      border-bottom: 1px solid rgba(255,255,255,0.06);
+    }
+    .footer-logo-wrap {
+      display: flex; align-items: center; gap: 10px;
+      margin-bottom: 14px;
+    }
+    .footer-logo-badge {
+      width: 32px; height: 32px; border-radius: 9px;
+      background: rgba(255,255,255,0.05);
+      display: flex; align-items: center; justify-content: center;
+      overflow: hidden;
+    }
+    .footer-logo-badge img { width: 20px; height: 20px; object-fit: contain; }
+    .footer-logo-name {
+      font-size: 14px; font-weight: 700;
+      color: rgba(255,255,255,0.85); letter-spacing: -0.2px;
+    }
+    .footer-tagline {
+      font-size: 13px;
+      color: rgba(255,255,255,0.28);
+      line-height: 1.65;
+      max-width: 220px;
+    }
+    .footer-col h4 {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: rgba(255,255,255,0.35);
+      margin-bottom: 16px;
+    }
+    .footer-col a, .footer-col span {
+      display: block;
+      font-size: 13px;
+      color: rgba(255,255,255,0.55);
+      text-decoration: none;
+      margin-bottom: 10px;
+      transition: color 0.15s;
+      cursor: pointer;
+    }
+    .footer-col a:hover, .footer-col span:hover { color: rgba(255,255,255,0.9); }
+    .footer-col .coming-soon {
+      opacity: 0.35;
+      cursor: default;
+      pointer-events: none;
+    }
+    .footer-bottom {
+      max-width: 1400px;
+      margin: 28px auto 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .footer-copy {
+      font-size: 12px;
+      color: rgba(255,255,255,0.2);
+    }
+    @media (max-width: 768px) {
+      .footer-inner { grid-template-columns: 1fr 1fr; gap: 32px; }
+      .footer-bottom { flex-direction: column; gap: 12px; text-align: center; }
+    }
+
+    /* ─────────────────────────────────────────────
+       RESPONSIVE
+    ───────────────────────────────────────────── */
+
+    /* Large tablette / petit laptop (≤ 1200px) */
+    @media (max-width: 1200px) {
+      .testi-grid { grid-template-columns: repeat(2, 1fr); }
+      .founder-inner { gap: 48px; }
+    }
+
+    /* Tablette paysage (≤ 1024px) */
+    @media (max-width: 1024px) {
+      .yt-videos { grid-template-columns: repeat(2, 1fr); }
+      .founder-inner { grid-template-columns: 1fr; gap: 40px; }
+      .founder-left-col { max-width: 420px; margin: 0 auto; }
+    }
+
+    @media (max-width: 768px) {
+      .perf-grid    { grid-template-columns: 1fr; }
+      .pricing-grid { grid-template-columns: 1fr; max-width: 100%; }
+      .founder-section { padding: 80px 16px 40px; }
+      .founder-proofs { -webkit-mask-image: none; mask-image: none; }
+      .yt-videos { grid-template-columns: 1fr; }
+      .testi-grid { grid-template-columns: 1fr; }
+      .testi-header { grid-template-columns: 1fr; gap: 16px; }
+    }
+
+    /* Features — tablette : 2 colonnes */
+    @media (max-width: 900px) {
+      .features-grid { grid-template-columns: repeat(2, 1fr); }
+      .f-card,
+      .f-card:nth-child(4),
+      .f-card:nth-child(5) { grid-column: span 1; }
+    }
+    /* Features — mobile : 1 colonne */
+    @media (max-width: 640px) {
+      .features-grid { grid-template-columns: 1fr; }
+      .f-card,
+      .f-card:nth-child(4),
+      .f-card:nth-child(5) { grid-column: span 1; min-height: 200px; }
+    }
+
+    /* Tablette (≤ 900px largeur) */
+    @media (max-width: 900px) {
+      nav { width: calc(100% - 32px); }
+      .tickers { grid-template-columns: repeat(2, 1fr); }
+      .stats   { grid-template-columns: repeat(2, 1fr); }
+      .chrome-tabs { display: none; }
+    }
+
+    /* Mobile (≤ 640px largeur) */
+    @media (max-width: 640px) {
+      nav { top: 12px; width: calc(100% - 24px); padding: 8px 10px; }
+      .logo-name  { display: none; }
+      .dd-trigger { padding: 7px 11px; font-size: 12px; }
+      .btn-cta    { padding: 7px 14px; font-size: 12px; }
+
+      h1 {
+        font-size: clamp(26px, 8vw, 38px);
+        letter-spacing: -1.4px;
+      }
+      .hero-sub  { font-size: 13.5px; max-width: 320px; }
+      .badge     { font-size: 11px; margin-bottom: 18px; }
+
+      .card-outer {
+        border-radius: 20px;
+        padding: 4px;
+      }
+      .card-inner { border-radius: 16px; }
+      .tickers  { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      .ticker   { padding: 8px 10px; }
+      .t-price  { font-size: 14px; }
+      .stats    { grid-template-columns: repeat(2, 1fr); gap: 6px; }
+      .stat     { padding: 8px 10px; }
+      .s-val    { font-size: 15px; }
+      .chrome-title { display: none; }
+      .card-body { padding: 10px 10px 12px; gap: 9px; }
+    }
+
+    /* Très petits écrans (≤ 380px) */
+    @media (max-width: 380px) {
+      .tickers { grid-template-columns: 1fr 1fr; }
+      .stats   { grid-template-columns: 1fr 1fr; }
+      h1 { font-size: 26px; letter-spacing: -1px; }
+    }
+
+    /* ─────────────────────────────────────────────
+       LIFETIME CARD — neon glow + badge Recommandé
+    ───────────────────────────────────────────── */
+    .p-card-wrap {
+      position: relative;
+      padding-top: 18px;
+    }
+    .p-recommended-badge {
+      position: absolute;
+      top: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #00a8ff 0%, #007ed6 100%);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      padding: 5px 20px;
+      border-radius: 999px;
+      white-space: nowrap;
+      z-index: 3;
+      box-shadow:
+        0 0 14px rgba(0,168,255,0.65),
+        0 0 30px rgba(0,168,255,0.3),
+        0 4px 10px rgba(0,0,0,0.35);
+    }
+    .p-card.lifetime-glow {
+      overflow: visible !important;
+      margin-top: 18px;
+      opacity: 1 !important;
+      transform: none !important;
+      animation: none !important;
+      border: 1px solid rgba(0,168,255,0.32) !important;
+      box-shadow:
+        0 0 0 1px rgba(0,168,255,0.08),
+        0 0 28px rgba(0,168,255,0.18),
+        0 0 70px rgba(0,168,255,0.09),
+        0 0 120px rgba(0,168,255,0.04);
+      animation: neonPulse 3.2s ease-in-out infinite;
+    }
+    @keyframes neonPulse {
+      0%,100% {
+        box-shadow:
+          0 0 0 1px rgba(0,168,255,0.08),
+          0 0 22px rgba(0,168,255,0.15),
+          0 0 60px rgba(0,168,255,0.07);
+      }
+      50% {
+        box-shadow:
+          0 0 0 1px rgba(0,168,255,0.14),
+          0 0 38px rgba(0,168,255,0.28),
+          0 0 90px rgba(0,168,255,0.13),
+          0 0 140px rgba(0,168,255,0.05);
+      }
+    }
+
+    /* ─────────────────────────────────────────────
+       SCROLL REVEAL — feux d'apparition
+    ───────────────────────────────────────────── */
+    .reveal-on-scroll {
+      opacity: 0;
+      transform: translateY(38px);
+      transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .reveal-on-scroll.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════
+     NAVBAR
+════════════════════════════════════════════ -->
+<nav>
+  <a class="nav-logo" href="#">
+    <div class="logo-badge liquid-glass">
+      <img src="composant%20/image-2.png" alt="Pro Trading Data logo">
+    </div>
+    <span class="logo-name">ProTradingData</span>
+  </a>
+  <div class="nav-right">
+    <div class="dd-wrap" id="ddWrap">
+      <div class="dd-trigger liquid-glass" id="ddTrigger">
+        Protrading Data
+        <svg class="dd-chevron" viewBox="0 0 16 16" fill="none"
+             stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <path d="M4 6l4 4 4-4"/>
+        </svg>
+      </div>
+      <div class="dd-panel liquid-glass" id="ddPanel">
+        <div class="dd-item">Protrading EA</div>
+      </div>
+    </div>
+    <div class="btn-cta">Tableau de bord</div>
+    <div class="lang-wrap" id="langWrap">
+      <button class="btn-lang" id="langToggle" aria-label="Changer de langue">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>
+        </svg>
+      </button>
+      <div class="lang-panel" id="langPanel">
+        <div class="lang-item active" data-lang="fr">
+          <span class="lang-flag">🇫🇷</span> Français
+        </div>
+        <div class="lang-item" data-lang="en">
+          <span class="lang-flag">🇬🇧</span> English
+        </div>
+      </div>
+    </div>
+    <div class="btn-account" id="accountBtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/>
+      </svg>
+    </div>
+  </div>
+</nav>
+
+
+<!-- ════════════════════════════════════════════
+     HERO — ContainerScroll (vanilla JS)
+
+     Structure miroir du composant React :
+     <div h-[80rem] flex items-center p-20>          ← .hero
+       <div py-40 w-full perspective-1000px>          ← .hero-inner
+         <Header translateY={translate} />            ← .hero-title  (id=heroTitle)
+         <Card rotateX={rotate} scale={scale} />      ← .card-outer  (id=dashCard)
+       </div>
+     </div>
+════════════════════════════════════════════ -->
+<section class="hero" id="heroSection">
+  <div class="hero-glow" aria-hidden="true"></div>
+  <div class="hero-grid" aria-hidden="true"></div>
+
+  <div class="hero-inner">
+
+    <!-- Header (translateY: 0 → -100) -->
+    <div class="hero-title" id="heroTitle">
+      <h1>ProtradingData</h1>
+    </div>
+
+    <!-- Card (rotateX: 20→0 | scale: 1.05→1) -->
+    <div class="card-outer" id="dashCard">
+      <div class="card-inner">
+        <img src="composant%20/image.png" alt="Protrading Data Dashboard"
+             style="width:100%;height:100%;object-fit:cover;object-position:top left;display:block;border-radius:22px;">
+      </div><!-- /card-inner -->
+    </div><!-- /card-outer -->
+
+  </div><!-- /hero-inner -->
+</section>
+
+<div class="spacer"></div>
+
+<!-- ════════════════════════════════════════════
+     TEXT REVEAL SECTION — InsightsSection
+     Chaque caractère : rgb(64,64,64) → rgb(250,250,250)
+     offset : ["start 0.9", "end 0.4"]
+════════════════════════════════════════════ -->
+<section class="text-section" id="textReveal">
+  <div class="text-section-inner">
+    <span class="text-label">Intelligence de marché</span>
+    <p class="reveal-p" id="revealText"></p>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+     PROOF BAR — social proof strip
+════════════════════════════════════════════ -->
+<section class="proofbar">
+  <!-- Logo marquee (infinite scroll) -->
+  <div class="proofbar-marquee">
+    <div class="proofbar-marquee-track">
+      <!-- Set 1 -->
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=ftmo.com&sz=64" alt="FTMO"><span class="pml-name">FTMO</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=fundednext.com&sz=64" alt="FundedNext"><span class="pml-name">FundedNext</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=metatrader5.com&sz=64" alt="MetaTrader 5"><span class="pml-name">MetaTrader 5</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=metatrader4.com&sz=64" alt="MetaTrader 4"><span class="pml-name">MetaTrader 4</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=ctrader.com&sz=64" alt="cTrader"><span class="pml-name">cTrader</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=tradingview.com&sz=64" alt="TradingView"><span class="pml-name">TradingView</span></span>
+      <!-- Set 2 — duplicate for seamless loop -->
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=ftmo.com&sz=64" alt="FTMO"><span class="pml-name">FTMO</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=fundednext.com&sz=64" alt="FundedNext"><span class="pml-name">FundedNext</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=metatrader5.com&sz=64" alt="MetaTrader 5"><span class="pml-name">MetaTrader 5</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=metatrader4.com&sz=64" alt="MetaTrader 4"><span class="pml-name">MetaTrader 4</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=ctrader.com&sz=64" alt="cTrader"><span class="pml-name">cTrader</span></span>
+      <span class="pml-item"><img class="pml-logo" src="https://www.google.com/s2/favicons?domain=tradingview.com&sz=64" alt="TradingView"><span class="pml-name">TradingView</span></span>
+    </div>
+  </div>
+
+  <!-- Guarantees -->
+  <div class="proofbar-checks">
+    <span class="pbi-check">
+      <span class="pbi-check-dot">
+        <svg viewBox="0 0 10 10" width="9" height="9" fill="none"><path d="M1.5 5L4 7.5L8.5 2.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      Essai 14 jours gratuit
+    </span>
+    <span class="pbi-check">
+      <span class="pbi-check-dot">
+        <svg viewBox="0 0 10 10" width="9" height="9" fill="none"><path d="M1.5 5L4 7.5L8.5 2.5" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </span>
+      Annulation en 1 clic
+    </span>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+     FEATURES SECTION — 5 cards (3 + 2)
+════════════════════════════════════════════ -->
+<section class="features-section">
+  <div class="features-inner">
+    <h2 class="features-title reveal-on-scroll">Fonctionnalités</h2>
+
+    <div class="features-grid">
+
+      <!-- Card 1 — Journal Complet -->
+      <div class="f-card liquid-glass reveal-on-scroll">
+        <div class="f-card-head">
+          <div class="f-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+            </svg>
+          </div>
+          <span class="f-card-title">Journal Complet</span>
+        </div>
+        <div class="f-img-area empty">
+          <!-- <img src="votre-image.png" alt="Journal Complet"> -->
+          <div class="f-img-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+            Image
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2 — Cadre Économique -->
+      <div class="f-card liquid-glass reveal-on-scroll">
+        <div class="f-card-head">
+          <div class="f-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"/>
+              <path d="M12 6v6l4 2"/>
+            </svg>
+          </div>
+          <span class="f-card-title">Cadre Économique</span>
+        </div>
+        <div class="f-img-area empty">
+          <!-- <img src="votre-image.png" alt="Cadre Économique"> -->
+          <div class="f-img-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+            Image
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 3 — Analyse de Perf -->
+      <div class="f-card liquid-glass reveal-on-scroll">
+        <div class="f-card-head">
+          <div class="f-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/>
+              <polyline points="16 7 22 7 22 13"/>
+            </svg>
+          </div>
+          <span class="f-card-title">Analyse de Perf</span>
+        </div>
+        <div class="f-img-area empty">
+          <!-- <img src="votre-image.png" alt="Analyse de Perf"> -->
+          <div class="f-img-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+            Image
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 4 — Stats Avancées (large) -->
+      <div class="f-card liquid-glass reveal-on-scroll">
+        <div class="f-card-head">
+          <div class="f-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"/>
+              <line x1="12" y1="20" x2="12" y2="4"/>
+              <line x1="6"  y1="20" x2="6"  y2="14"/>
+            </svg>
+          </div>
+          <span class="f-card-title">Stats Avancées</span>
+        </div>
+        <div class="f-img-area empty">
+          <!-- <img src="votre-image.png" alt="Stats Avancées"> -->
+          <div class="f-img-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+            Image
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 5 — Support Prioritaire (large) -->
+      <div class="f-card liquid-glass reveal-on-scroll">
+        <div class="f-card-head">
+          <div class="f-icon">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 18v-6a9 9 0 0 1 18 0v6"/>
+              <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+            </svg>
+          </div>
+          <span class="f-card-title">Support Prioritaire</span>
+        </div>
+        <div class="f-img-area empty">
+          <!-- <img src="votre-image.png" alt="Support Prioritaire"> -->
+          <div class="f-img-hint">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 9h18M9 21V9"/></svg>
+            Image
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+     APERÇU DES PERFORMANCES — 2 cards
+════════════════════════════════════════════ -->
+<section class="perf-section">
+  <div class="perf-inner">
+    <h2 class="perf-title reveal-on-scroll">Aperçu des performances</h2>
+    <p class="perf-sub reveal-on-scroll">Des indicateurs clés pour piloter vos stratégies en temps réel</p>
+
+    <div class="perf-grid">
+      <div class="perf-placeholder reveal-on-scroll">
+        <svg viewBox="0 0 40 36" width="36" height="36" fill="none" opacity="0.25">
+          <rect x="1" y="5" width="38" height="28" rx="4" stroke="white" stroke-width="1.5"/>
+          <circle cx="13" cy="14" r="4" stroke="white" stroke-width="1.5"/>
+          <path d="M1 25l10-8 8 6 8-9 12 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Image à venir</span>
+      </div>
+      <div class="perf-placeholder reveal-on-scroll">
+        <svg viewBox="0 0 40 36" width="36" height="36" fill="none" opacity="0.25">
+          <rect x="1" y="5" width="38" height="28" rx="4" stroke="white" stroke-width="1.5"/>
+          <circle cx="13" cy="14" r="4" stroke="white" stroke-width="1.5"/>
+          <path d="M1 25l10-8 8 6 8-9 12 11" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+        <span>Image à venir</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════
+     TARIFICATION — 2 cards (Mensuel + Vie)
+════════════════════════════════════════════ -->
+<!-- ═══════════════ FOUNDER SECTION ═══════════════ -->
+<section class="founder-section">
+  <div class="founder-inner">
+    <!-- Photo + name -->
+    <div class="founder-left-col">
+      <div class="founder-photo-wrap">
+        <img src="https://protradinglabs.com/shared/people/founder.png" alt="Ricardo — fondateur Protrading Data" referrerpolicy="no-referrer" style="width:100%;height:100%;object-fit:cover;object-position:top center;display:block;">
+      </div>
+      <div class="founder-name">Ricardo N.</div>
+    </div>
+
+    <!-- Content -->
+    <div class="founder-right">
+      <div class="founder-quote">
+        « Cet outil, je l'ai d'abord<br>construit pour moi. »
+      </div>
+      <p class="founder-bio">
+        20 ans en développement logiciel, 7 ans à trader pour de vrai. ProTradingData est né d'une frustration concrète : aucun outil ne mesurait sérieusement ce qui faisait vraiment gagner. J'ai bâti celui qui le fait — et qui exécute à ma place quand la stratégie est prête.
+      </p>
+
+      <!-- Stats -->
+      <div class="founder-stats">
+        <div class="founder-stat">
+          <div class="founder-stat-val">20 <sup>ans</sup></div>
+          <div class="founder-stat-label">Dév. logiciel</div>
+        </div>
+        <div class="founder-stat">
+          <div class="founder-stat-val">7 <sup>ans</sup></div>
+          <div class="founder-stat-label">Trading actif</div>
+        </div>
+        <div class="founder-stat">
+          <div class="founder-stat-val">Alloc.<br><sup>max</sup></div>
+          <div class="founder-stat-label">FTMO + FundedNext</div>
+        </div>
+        <div class="founder-stat">
+          <div class="founder-stat-val">40K <sup>$</sup></div>
+          <div class="founder-stat-label">Payouts vérifiés</div>
+        </div>
+        <div class="founder-stat">
+          <div class="founder-stat-val">Top 2</div>
+          <div class="founder-stat-label">FTMO</div>
+        </div>
+      </div>
+
+      <!-- Carousel dans la colonne droite — 7 images × 2 pour boucle -->
+      <div class="founder-proofs">
+        <div class="founder-proofs-track" id="proofsTrack">
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-1.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-1.jpg" alt="FundedNext Payout 1" referrerpolicy="no-referrer"><div class="founder-proof-label">Payout</div></div>
+          <div class="founder-proof" data-label="Top 2 · FTMO" data-src="https://protradinglabs.com/proptrading/top_2.png"><img src="https://protradinglabs.com/proptrading/top_2.png" alt="Top 2 FTMO" referrerpolicy="no-referrer"><div class="founder-proof-label">Top 2 · FTMO</div></div>
+          <div class="founder-proof" data-label="FTMO · Alloc. max" data-src="https://protradinglabs.com/proptrading/max-capital-allocation.jpeg"><img src="https://protradinglabs.com/proptrading/max-capital-allocation.jpeg" alt="FTMO Max Allocation" referrerpolicy="no-referrer"><div class="founder-proof-label">FTMO · Alloc. max</div></div>
+          <div class="founder-proof" data-label="FundedNext · Alloc. max" data-src="https://protradinglabs.com/proptrading/max-capital-allocation-funded-next.jpg"><img src="https://protradinglabs.com/proptrading/max-capital-allocation-funded-next.jpg" alt="FundedNext Alloc. max" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Alloc. max</div></div>
+          <div class="founder-proof" data-label="FTMO · Payouts" data-src="https://protradinglabs.com/proptrading/gold-overall-payouts.jpeg"><img src="https://protradinglabs.com/proptrading/gold-overall-payouts.jpeg" alt="FTMO Payouts" referrerpolicy="no-referrer"><div class="founder-proof-label">FTMO · Payouts</div></div>
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-2.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-2.jpg" alt="FundedNext Payout 2" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Payout</div></div>
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-3.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-3.jpg" alt="FundedNext Payout 3" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Payout</div></div>
+          <!-- Duplicate pour boucle sans couture -->
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-1.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-1.jpg" alt="FundedNext Payout 1" referrerpolicy="no-referrer"><div class="founder-proof-label">Payout</div></div>
+          <div class="founder-proof" data-label="Top 2 · FTMO" data-src="https://protradinglabs.com/proptrading/top_2.png"><img src="https://protradinglabs.com/proptrading/top_2.png" alt="Top 2 FTMO" referrerpolicy="no-referrer"><div class="founder-proof-label">Top 2 · FTMO</div></div>
+          <div class="founder-proof" data-label="FTMO · Alloc. max" data-src="https://protradinglabs.com/proptrading/max-capital-allocation.jpeg"><img src="https://protradinglabs.com/proptrading/max-capital-allocation.jpeg" alt="FTMO Max Allocation" referrerpolicy="no-referrer"><div class="founder-proof-label">FTMO · Alloc. max</div></div>
+          <div class="founder-proof" data-label="FundedNext · Alloc. max" data-src="https://protradinglabs.com/proptrading/max-capital-allocation-funded-next.jpg"><img src="https://protradinglabs.com/proptrading/max-capital-allocation-funded-next.jpg" alt="FundedNext Alloc. max" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Alloc. max</div></div>
+          <div class="founder-proof" data-label="FTMO · Payouts" data-src="https://protradinglabs.com/proptrading/gold-overall-payouts.jpeg"><img src="https://protradinglabs.com/proptrading/gold-overall-payouts.jpeg" alt="FTMO Payouts" referrerpolicy="no-referrer"><div class="founder-proof-label">FTMO · Payouts</div></div>
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-2.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-2.jpg" alt="FundedNext Payout 2" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Payout</div></div>
+          <div class="founder-proof" data-label="FundedNext · Payout" data-src="https://protradinglabs.com/proptrading/fundednext-payout-3.jpg"><img src="https://protradinglabs.com/proptrading/fundednext-payout-3.jpg" alt="FundedNext Payout 3" referrerpolicy="no-referrer"><div class="founder-proof-label">FundedNext · Payout</div></div>
+        </div>
+      </div>
+
+      <p class="founder-disclaimer">Les performances passées ne préjugent pas des performances futures. Trading sur instruments à effet de levier comporte un risque de perte en capital.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ YOUTUBE SECTION ═══════════════ -->
+<section class="yt-section">
+  <div class="yt-inner">
+    <div class="yt-eyebrow">Endossé par Benjamin Deleuze</div>
+    <h2 class="yt-title">Le YouTuber trading francophone n°1<br>utilise ProTradingData.</h2>
+    <div class="yt-badges">
+      <span class="yt-badge red liquid-glass">★ 200K abonnés · chaîne FR trading n°1</span>
+      <span class="yt-badge green liquid-glass">✓ Utilisateur ProTradingData</span>
+    </div>
+    <p class="yt-bio">200 000 abonnés. Chaîne FR trading n°1. Il a interviewé Ricardo deux fois.</p>
+
+    <div class="yt-videos">
+      <a class="yt-thumb" href="https://youtu.be/FCH6O4m30Dk" target="_blank" rel="noopener" style="text-decoration:none;">
+        <div class="yt-thumb-img" style="background:none;">
+          <img src="https://i.ytimg.com/vi/FCH6O4m30Dk/maxresdefault.jpg" alt="Première interview" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;">
+          <svg class="play-icon" viewBox="0 0 24 24" fill="white" style="position:relative;z-index:1;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </div>
+        <div class="yt-thumb-bar">
+          <span class="yt-thumb-title">Première interview</span>
+          <span class="yt-thumb-channel">@BenjaminDeleuzeTrading</span>
+        </div>
+      </a>
+      <a class="yt-thumb" href="https://youtu.be/SfI49w1xv-4" target="_blank" rel="noopener" style="text-decoration:none;">
+        <div class="yt-thumb-img" style="background:none;">
+          <img src="https://i.ytimg.com/vi/SfI49w1xv-4/maxresdefault.jpg" alt="Seconde interview" style="width:100%;height:100%;object-fit:cover;position:absolute;inset:0;">
+          <svg class="play-icon" viewBox="0 0 24 24" fill="white" style="position:relative;z-index:1;"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        </div>
+        <div class="yt-thumb-bar">
+          <span class="yt-thumb-title">Seconde interview</span>
+          <span class="yt-thumb-channel">@BenjaminDeleuzeTrading</span>
+        </div>
+      </a>
+    </div>
+
+    <a class="yt-link" href="https://www.youtube.com/@BenjaminDeleuzeTrading" target="_blank" rel="noopener">Voir la chaîne @BenjaminDeleuzeTrading →</a>
+  </div>
+</section>
+
+<!-- ═══════════════ TESTIMONIALS SECTION ═══════════════ -->
+<section class="testi-section">
+  <div class="testi-inner">
+    <div class="testi-header reveal-on-scroll">
+      <h2 class="testi-heading">Utilisé par des traders rentables qui ne laissent rien au hasard.</h2>
+      <p class="testi-sub">Analyser leurs performances avec précision, documenter leur progression, et trader avec un catalogue d'EA backtestés rentables — sans coder une ligne.</p>
+    </div>
+    <div class="testi-divider"></div>
+
+    <div class="testi-grid">
+
+      <!-- Sophie -->
+      <div class="testi-card liquid-glass reveal-on-scroll">
+        <div class="testi-top">
+          <img class="testi-avatar" src="https://protradinglabs.com/testimonial/sophie.webp" alt="Sophie" style="object-fit:cover;">
+          <div>
+            <div class="testi-name">Sophie</div>
+            <div class="testi-role">Trader prop firm</div>
+          </div>
+          <div class="testi-stars">★★★★★</div>
+        </div>
+        <p class="testi-quote">« Avec ProTradingData et les EA, je garde une vision claire de mes performances tout en m'appuyant sur des stratégies déjà testées. »</p>
+        <div class="testi-cert">
+          <img src="https://protradinglabs.com/testimonial/sophie-payout.webp" alt="Sophie FTMO payout" referrerpolicy="no-referrer" style="width:100%;display:block;border-radius:12px;">
+          <div class="testi-cert-footer">
+            <span class="testi-cert-tag">Preuve de payout</span>
+            <span class="testi-cert-tag">FTMO · <span>Vérifiable</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bradley -->
+      <div class="testi-card liquid-glass reveal-on-scroll">
+        <div class="testi-top">
+          <img class="testi-avatar" src="https://protradinglabs.com/testimonial/bradley.webp" alt="Bradley" style="object-fit:cover;">
+          <div>
+            <div class="testi-name">Bradley</div>
+            <div class="testi-role">Trader prop firm</div>
+          </div>
+          <div class="testi-stars">★★★★★</div>
+        </div>
+        <p class="testi-quote">« Avec les EA, je m'appuie sur des stratégies déjà rentables sans devoir surveiller le marché toute la journée. »</p>
+        <div class="testi-cert">
+          <img src="https://protradinglabs.com/testimonial/bradley-payout.webp" alt="Bradley FTMO payout" referrerpolicy="no-referrer" style="width:100%;display:block;border-radius:12px;">
+          <div class="testi-cert-footer">
+            <span class="testi-cert-tag">Preuve de payout</span>
+            <span class="testi-cert-tag">FTMO · <span>Vérifiable</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Stéphane -->
+      <div class="testi-card liquid-glass reveal-on-scroll">
+        <div class="testi-top">
+          <img class="testi-avatar" src="https://protradinglabs.com/testimonial/stephane.png" alt="Stéphane" style="object-fit:cover;">
+          <div>
+            <div class="testi-name">Stéphane</div>
+            <div class="testi-role">Trader prop firm</div>
+          </div>
+          <div class="testi-stars">★★★★★</div>
+        </div>
+        <p class="testi-quote">« L'import TradingView dans ProTradingData rend mes backtests plus lisibles et mes analyses beaucoup plus structurées. »</p>
+        <div class="testi-cert">
+          <img src="https://protradinglabs.com/testimonial/stephane-payout.png" alt="Stéphane FTMO payout" referrerpolicy="no-referrer" style="width:100%;display:block;border-radius:12px;">
+          <div class="testi-cert-footer">
+            <span class="testi-cert-tag">Preuve de payout</span>
+            <span class="testi-cert-tag">FTMO · <span>Vérifiable</span></span>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section class="pricing-section">
+  <!-- Aurora animated blobs -->
+  <div class="aurora-wrap" aria-hidden="true">
+    <div class="aurora-blob-1"></div>
+    <div class="aurora-blob-2"></div>
+  </div>
+
+  <div class="pricing-inner">
+    <!-- Eyebrow badge -->
+    <div class="pricing-eyebrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+      <span>Un prix simple.</span>
+    </div>
+
+    <h2 class="pricing-title">Choisissez votre angle.</h2>
+
+    <div class="pricing-grid">
+
+      <!-- Card 1 — ProTradingData Mensuel -->
+      <div class="p-card liquid-glass">
+        <h3 class="p-name">ProTradingData</h3>
+        <p class="p-desc">Abonnement mensuel. Sans engagement, résiliable à tout moment.</p>
+        <div class="p-price-row">
+          <span class="p-price">14,99&nbsp;€</span>
+          <span class="p-period">/mois</span>
+        </div>
+        <ul class="p-features">
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Vos trades importés automatiquement (MT5, MT4, cTrader)
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Calendrier économique en temps réel
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Journal de trading complet &amp; analyses de performance
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Essai 14 jours gratuit inclus
+          </li>
+        </ul>
+        <button class="p-btn featured-btn">Essai 14 jours gratuit</button>
+      </div>
+
+      <!-- Card 2 — ProTradingData À vie -->
+      <div class="p-card liquid-glass lifetime-glow">
+        <div class="p-recommended-badge">✦ Recommandé</div>
+        <h3 class="p-name">ProTradingData</h3>
+        <p class="p-desc">Accès à vie. Un seul paiement, toutes les mises à jour incluses.</p>
+        <div class="p-price-row">
+          <span class="p-price">199,99&nbsp;€</span>
+          <span class="p-period">&nbsp;une fois</span>
+        </div>
+        <ul class="p-features">
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Tout inclus dans l'abonnement mensuel
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Accès à vie sans renouvellement
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Mises à jour futures incluses à vie
+          </li>
+          <li>
+            <svg class="p-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+            Équivaut à ~5,55&nbsp;€/mois sur 3 ans
+          </li>
+        </ul>
+        <button class="p-btn featured-btn">Acheter maintenant</button>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ── Lightbox ── -->
+<div class="lightbox" id="lightbox">
+  <div class="lightbox-close" id="lightboxClose">✕</div>
+  <img class="lightbox-img" id="lightboxImg" src="" alt="">
+  <div class="lightbox-label" id="lightboxLabel"></div>
+</div>
+
+<script>
+  /* ── Lightbox ── */
+  const lightbox      = document.getElementById('lightbox');
+  const lightboxImg   = document.getElementById('lightboxImg');
+  const lightboxLabel = document.getElementById('lightboxLabel');
+  const lightboxClose = document.getElementById('lightboxClose');
+
+  document.querySelectorAll('.founder-proof').forEach(card => {
+    card.addEventListener('click', () => {
+      lightboxImg.src      = card.dataset.src;
+      lightboxLabel.textContent = card.dataset.label || '';
+      lightbox.classList.add('active');
+      document.body.style.overflow = 'hidden';
+    });
+  });
+
+  function closeLightbox() {
+    lightbox.classList.remove('active');
+    document.body.style.overflow = '';
+    setTimeout(() => { lightboxImg.src = ''; }, 350);
+  }
+  lightbox.addEventListener('click', closeLightbox);
+  lightboxClose.addEventListener('click', e => { e.stopPropagation(); closeLightbox(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closeLightbox(); });
+
+  /* ── Dropdown ── */
+  const ddWrap    = document.getElementById('ddWrap');
+  const ddTrigger = document.getElementById('ddTrigger');
+  ddTrigger.addEventListener('click', e => {
+    e.stopPropagation();
+    ddWrap.classList.toggle('open');
+  });
+  document.addEventListener('click', () => ddWrap.classList.remove('open'));
+
+  /* ── Éléments du scroll ── */
+  const heroSection = document.getElementById('heroSection');
+  const heroInner   = heroSection.querySelector('.hero-inner');
+  const dashCard    = document.getElementById('dashCard');
+  const heroTitle   = document.getElementById('heroTitle');
+
+  /* ── initLayout()
+     Calcule le padding-top de .hero-inner pour que la card
+     déborde toujours légèrement en dessous du viewport.
+  ── */
+  function initLayout() {
+    const winW  = window.innerWidth;
+    const winH  = window.innerHeight;
+    const isMob = winW <= 640;
+
+    const cardH = isMob ? 440 : 780;
+    dashCard.style.height = cardH + 'px';
+
+    requestAnimationFrame(() => {
+      const titleH  = heroTitle.offsetHeight;
+      const overlap = 48;
+      const overflow = Math.max(120, winH * 0.35);
+
+      const rawPad = winH + overflow - titleH - cardH + overlap;
+      const navH   = isMob ? 56 : 80;
+      const padTop = Math.max(navH + 20, rawPad);
+
+      heroInner.style.paddingTop = padTop + 'px';
+
+      const contentH = padTop + titleH + cardH - overlap + 80;
+      const sectionH = Math.max(1280, contentH + winH * 0.25);
+      heroSection.style.minHeight = sectionH + 'px';
+
+      tick();
+    });
+  }
+
+  /* ── ContainerScroll
+     rotate : 20° → 0°  |  scale : 1.05 → 1.0  |  translateY : 0 → -100px
+  ── */
+  function tick() {
+    const sectionTop = heroSection.offsetTop;
+    const sectionH   = heroSection.offsetHeight;
+    const winH       = window.innerHeight;
+    const scrollY    = window.scrollY;
+    const isMob      = window.innerWidth <= 640;
+
+    const range = sectionH - winH;
+    if (range <= 0) return;
+    const p = Math.max(0, Math.min(1, (scrollY - sectionTop) / range));
+
+    const rotX  = 20 * (1 - p);
+    const scale = isMob
+      ? 0.7  + 0.2  * p
+      : 1.05 - 0.05 * p;
+    const ty = -100 * p;
+
+    dashCard.style.transform  = `rotateX(${rotX}deg) scale(${scale})`;
+    heroTitle.style.transform = `translateY(${ty}px)`;
+  }
+
+  /* ── TEXT REVEAL — InsightsSection (lang-aware) ── */
+  const REVEAL_TEXTS = {
+    fr: "Le journal que j'utilise. Les stratégies que je trade. Maintenant à vous. " +
+        "Un journal qui révèle vos angles morts. Des stratégies déjà rentables, " +
+        "validées sur mes propres comptes funded. Choisissez votre angle.",
+    en: "The journal I use. The strategies I trade. Now yours. " +
+        "A journal that reveals your blind spots. Already profitable strategies, " +
+        "validated on my own funded accounts. Choose your edge."
+  };
+  let revealCharEls    = [];
+  const revealSection  = document.getElementById('textReveal');
+  const revealContainer = document.getElementById('revealText');
+
+  function buildReveal(lang) {
+    revealContainer.innerHTML = '';
+    revealCharEls = [];
+    (REVEAL_TEXTS[lang] || REVEAL_TEXTS.fr).split('').forEach((ch) => {
+      if (ch === ' ') {
+        revealContainer.appendChild(document.createTextNode(' '));
+      } else {
+        const s = document.createElement('span');
+        s.className = 'char';
+        s.textContent = ch;
+        s.style.color = 'rgb(64,64,64)';
+        revealContainer.appendChild(s);
+        revealCharEls.push(s);
+      }
+    });
+    updateReveal();
+  }
+
+  function updateReveal() {
+    const total   = revealCharEls.length;
+    if (!total) return;
+    const winH    = window.innerHeight;
+    const scrollY = window.scrollY;
+    const secTop  = revealSection.offsetTop;
+    const secH    = revealSection.offsetHeight;
+    const startScroll = secTop - winH * 0.9;
+    const endScroll   = secTop + secH  - winH * 0.4;
+    const globalP     = Math.max(0, Math.min(1,
+      (scrollY - startScroll) / (endScroll - startScroll)
+    ));
+    revealCharEls.forEach((el, i) => {
+      const cStart = i / total;
+      const cEnd   = cStart + 1 / total;
+      const charP  = Math.max(0, Math.min(1, (globalP - cStart) / (cEnd - cStart)));
+      const v = Math.round(64 + 186 * charP);
+      el.style.color = `rgb(${v},${v},${v})`;
+    });
+  }
+
+  window.addEventListener('scroll', updateReveal, { passive: true });
+  buildReveal('fr');
+
+  /* Init + resize (debounce pour éviter les appels trop fréquents) */
+  let resizeTimer;
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(initLayout, 120);
+  });
+
+  window.addEventListener('scroll', tick, { passive: true });
+
+  /* Premier appel après chargement complet des fonts */
+  if (document.fonts) {
+    document.fonts.ready.then(initLayout);
+  } else {
+    window.addEventListener('load', initLayout);
+  }
+  initLayout();
+
+  /* ── Pricing cards entrance animation ── */
+  const pCards = document.querySelectorAll('.p-card');
+  if ('IntersectionObserver' in window) {
+    const pObs = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); pObs.unobserve(e.target); } });
+    }, { threshold: 0.15 });
+    pCards.forEach(c => pObs.observe(c));
+  } else {
+    pCards.forEach(c => c.classList.add('visible'));
+  }
+
+  /* ══════════════════════════════════════════════
+     i18n — Dictionnaire FR / EN complet
+  ══════════════════════════════════════════════ */
+  const T = {
+    fr: {
+      'nav-cta':        'Tableau de bord',
+      'text-label':     'Intelligence de marché',
+      'proof-trial':    'Essai 14 jours gratuit',
+      'proof-cancel':   'Annulation en 1 clic',
+      'feat-title':     'Fonctionnalités',
+      'feat-card-0':    'Journal Complet',
+      'feat-card-1':    'Cadre Économique',
+      'feat-card-2':    'Analyse de Perf',
+      'feat-card-3':    'Stats Avancées',
+      'feat-card-4':    'Support Prioritaire',
+      'perf-title':     'Aperçu des performances',
+      'perf-sub':       'Des indicateurs clés pour piloter vos stratégies en temps réel',
+      'perf-coming-0':  'Image à venir',
+      'perf-coming-1':  'Image à venir',
+      'yt-eyebrow':     'Endossé par Benjamin Deleuze',
+      'yt-title':       'Le YouTuber trading francophone n°1<br>utilise ProTradingData.',
+      'yt-badge-0':     '★ 200K abonnés · chaîne FR trading n°1',
+      'yt-badge-1':     '✓ Utilisateur ProTradingData',
+      'yt-bio':         '200 000 abonnés. Chaîne FR trading n°1. Il a interviewé Ricardo deux fois.',
+      'yt-thumb-0':     'Première interview',
+      'yt-thumb-1':     'Seconde interview',
+      'yt-link':        'Voir la chaîne @BenjaminDeleuzeTrading →',
+      'testi-heading':  'Utilisé par des traders rentables qui ne laissent rien au hasard.',
+      'testi-sub':      "Analyser leurs performances avec précision, documenter leur progression, et trader avec un catalogue d'EA backtestés rentables — sans coder une ligne.",
+      'testi-role-0':   'Trader prop firm',
+      'testi-role-1':   'Trader prop firm',
+      'testi-role-2':   'Trader prop firm',
+      'testi-quote-0':  "« Avec ProTradingData et les EA, je garde une vision claire de mes performances tout en m'appuyant sur des stratégies déjà testées. »",
+      'testi-quote-1':  "« Avec les EA, je m'appuie sur des stratégies déjà rentables sans devoir surveiller le marché toute la journée. »",
+      'testi-quote-2':  "« L'import TradingView dans ProTradingData rend mes backtests plus lisibles et mes analyses beaucoup plus structurées. »",
+      'cert-tag-0':     'Preuve de payout',
+      'cert-tag-1':     'FTMO · <span>Vérifiable</span>',
+      'cert-tag-2':     'Preuve de payout',
+      'cert-tag-3':     'FTMO · <span>Vérifiable</span>',
+      'cert-tag-4':     'Preuve de payout',
+      'cert-tag-5':     'FTMO · <span>Vérifiable</span>',
+      'pricing-eyebrow':'Un prix simple.',
+      'pricing-title':  'Choisissez votre angle.',
+      'p-desc-0':       'Abonnement mensuel. Sans engagement, résiliable à tout moment.',
+      'p-feat-0-0':     'Vos trades importés automatiquement (MT5, MT4, cTrader)',
+      'p-feat-0-1':     'Calendrier économique en temps réel',
+      'p-feat-0-2':     'Journal de trading complet & analyses de performance',
+      'p-feat-0-3':     'Essai 14 jours gratuit inclus',
+      'p-period-0':     '/mois',
+      'p-btn-0':        'Essai 14 jours gratuit',
+      'p-desc-1':       'Accès à vie. Un seul paiement, toutes les mises à jour incluses.',
+      'p-feat-1-0':     "Tout inclus dans l'abonnement mensuel",
+      'p-feat-1-1':     'Accès à vie sans renouvellement',
+      'p-feat-1-2':     'Mises à jour futures incluses à vie',
+      'p-feat-1-3':     'Équivaut à ~5,55 €/mois sur 3 ans',
+      'p-period-1':     ' une fois',
+      'p-btn-1':        'Acheter maintenant',
+      'p-badge':        '✦ Recommandé',
+      'founder-quote':  "« Cet outil, je l'ai d'abord<br>construit pour moi. »",
+      'founder-bio':    "20 ans en développement logiciel, 7 ans à trader pour de vrai. ProTradingData est né d'une frustration concrète : aucun outil ne mesurait sérieusement ce qui faisait vraiment gagner. J'ai bâti celui qui le fait — et qui exécute à ma place quand la stratégie est prête.",
+      'founder-stat-0': 'Dév. logiciel',
+      'founder-stat-1': 'Trading actif',
+      'founder-stat-2': 'FTMO + FundedNext',
+      'founder-stat-3': 'Payouts vérifiés',
+      'founder-stat-4': 'FTMO',
+      'founder-disclaimer': 'Les performances passées ne préjugent pas des performances futures. Trading sur instruments à effet de levier comporte un risque de perte en capital.',
+      'footer-cta-heading': 'Choisissez votre prochaine étape.',
+      'footer-cta-sub': 'Analysez vos performances avec Data ou automatisez votre trading avec EA.',
+      'footer-tagline': 'Outils de trading professionnels pour les traders exigeants.',
+      'footer-col-0':   'Produits',
+      'footer-col-1':   'Ressources',
+      'footer-col-2':   'Légal',
+      'footer-col-1-a0':'Tarifs',
+      'footer-col-1-a1':'Tableau de bord',
+      'footer-col-2-a0':"Conditions d'utilisation",
+      'footer-col-2-a1':'Politique de confidentialité',
+      'footer-col-2-s0':'Gérer mes préférences cookies',
+      'footer-soon':    'Bientôt disponible',
+      'footer-copy':    '© 2026 ProTradingLabs. Tous droits réservés.',
+    },
+    en: {
+      'nav-cta':        'Dashboard',
+      'text-label':     'Market Intelligence',
+      'proof-trial':    '14-day free trial',
+      'proof-cancel':   'Cancel in 1 click',
+      'feat-title':     'Features',
+      'feat-card-0':    'Full Journal',
+      'feat-card-1':    'Economic Framework',
+      'feat-card-2':    'Perf Analysis',
+      'feat-card-3':    'Advanced Stats',
+      'feat-card-4':    'Priority Support',
+      'perf-title':     'Performance Overview',
+      'perf-sub':       'Key metrics to drive your strategies in real time',
+      'perf-coming-0':  'Coming soon',
+      'perf-coming-1':  'Coming soon',
+      'yt-eyebrow':     'Endorsed by Benjamin Deleuze',
+      'yt-title':       'The #1 French-speaking trading<br>YouTuber uses ProTradingData.',
+      'yt-badge-0':     '★ 200K subscribers · #1 FR trading channel',
+      'yt-badge-1':     '✓ ProTradingData user',
+      'yt-bio':         '200,000 subscribers. #1 French-speaking trading channel. He interviewed Ricardo twice.',
+      'yt-thumb-0':     'First interview',
+      'yt-thumb-1':     'Second interview',
+      'yt-link':        'View channel @BenjaminDeleuzeTrading →',
+      'testi-heading':  'Used by profitable traders who leave nothing to chance.',
+      'testi-sub':      "Analyse their performance precisely, document their progress, and trade with a catalogue of backtested profitable EAs — without writing a single line of code.",
+      'testi-role-0':   'Prop firm trader',
+      'testi-role-1':   'Prop firm trader',
+      'testi-role-2':   'Prop firm trader',
+      'testi-quote-0':  '« With ProTradingData and the EAs, I keep a clear view of my performance while relying on already-tested strategies. »',
+      'testi-quote-1':  '« With the EAs, I rely on already profitable strategies without having to watch the market all day. »',
+      'testi-quote-2':  '« TradingView import into ProTradingData makes my backtests more readable and my analysis much more structured. »',
+      'cert-tag-0':     'Payout proof',
+      'cert-tag-1':     'FTMO · <span>Verifiable</span>',
+      'cert-tag-2':     'Payout proof',
+      'cert-tag-3':     'FTMO · <span>Verifiable</span>',
+      'cert-tag-4':     'Payout proof',
+      'cert-tag-5':     'FTMO · <span>Verifiable</span>',
+      'pricing-eyebrow':'Simple pricing.',
+      'pricing-title':  'Choose your edge.',
+      'p-desc-0':       'Monthly subscription. No commitment, cancel anytime.',
+      'p-feat-0-0':     'Your trades imported automatically (MT5, MT4, cTrader)',
+      'p-feat-0-1':     'Economic calendar in real time',
+      'p-feat-0-2':     'Full trading journal & performance analysis',
+      'p-feat-0-3':     '14-day free trial included',
+      'p-period-0':     '/month',
+      'p-btn-0':        'Start 14-day free trial',
+      'p-desc-1':       'Lifetime access. One payment, all future updates included.',
+      'p-feat-1-0':     'Everything in the monthly plan',
+      'p-feat-1-1':     'Lifetime access, no renewal',
+      'p-feat-1-2':     'Future updates included for life',
+      'p-feat-1-3':     'Equivalent to ~€5.55/month over 3 years',
+      'p-period-1':     ' one-time',
+      'p-btn-1':        'Buy now',
+      'p-badge':        '✦ Recommended',
+      'founder-quote':  "« I built this tool<br>for myself first. »",
+      'founder-bio':    "20 years in software development, 7 years of real trading. ProTradingData was born from a concrete frustration: no tool seriously measured what actually made money. I built the one that does — and executes on my behalf when the strategy is ready.",
+      'founder-stat-0': 'Software dev.',
+      'founder-stat-1': 'Active trading',
+      'founder-stat-2': 'FTMO + FundedNext',
+      'founder-stat-3': 'Verified payouts',
+      'founder-stat-4': 'FTMO',
+      'founder-disclaimer': 'Past performance does not guarantee future results. Trading leveraged instruments carries a risk of capital loss.',
+      'footer-cta-heading': 'Choose your next step.',
+      'footer-cta-sub': 'Analyse your performance with Data or automate your trading with EA.',
+      'footer-tagline': 'Professional trading tools for demanding traders.',
+      'footer-col-0':   'Products',
+      'footer-col-1':   'Resources',
+      'footer-col-2':   'Legal',
+      'footer-col-1-a0':'Pricing',
+      'footer-col-1-a1':'Dashboard',
+      'footer-col-2-a0':'Terms of Use',
+      'footer-col-2-a1':'Privacy Policy',
+      'footer-col-2-s0':'Manage cookie preferences',
+      'footer-soon':    'Coming soon',
+      'footer-copy':    '© 2026 ProTradingLabs. All rights reserved.',
+    }
+  };
+
+  /* ── applyTranslations(lang) ── */
+  function applyTranslations(lang) {
+    const t = T[lang]; if (!t) return;
+    const $ = s => document.querySelector(s);
+    const $$ = s => [...document.querySelectorAll(s)];
+
+    /* Setters helpers */
+    function set(sel, key) {
+      const el = $(sel);
+      if (el && t[key] !== undefined) el.textContent = t[key];
+    }
+    function setHTML(sel, key) {
+      const el = $(sel);
+      if (el && t[key] !== undefined) el.innerHTML = t[key];
+    }
+    function setNode(el, text) {
+      if (!el || !text) return;
+      for (let i = el.childNodes.length - 1; i >= 0; i--) {
+        const n = el.childNodes[i];
+        if (n.nodeType === 3 && n.textContent.trim()) { n.textContent = text; return; }
+      }
+    }
+    function setAll(sel, keyFn, html) {
+      $$(sel).forEach((el, i) => {
+        const v = t[keyFn(i)];
+        if (v !== undefined) html ? (el.innerHTML = v) : (el.textContent = v);
+      });
+    }
+
+    /* ── Nav */
+    set('.btn-cta', 'nav-cta');
+
+    /* ── Proof bar (text nodes after SVG dot) */
+    $$('.pbi-check').forEach((el, i) => setNode(el, t[i === 0 ? 'proof-trial' : 'proof-cancel']));
+
+    /* ── Text label */
+    set('.text-label', 'text-label');
+
+    /* ── Features */
+    set('.features-title', 'feat-title');
+    setAll('.f-card-title', i => `feat-card-${i}`);
+
+    /* ── Perf */
+    set('.perf-title', 'perf-title');
+    set('.perf-sub',   'perf-sub');
+    $$('.perf-placeholder span').forEach((el, i) => { const v = t[`perf-coming-${i}`]; if (v) el.textContent = v; });
+
+    /* ── YouTube */
+    set('.yt-eyebrow', 'yt-eyebrow');
+    setHTML('.yt-title', 'yt-title');
+    setAll('.yt-badge', i => `yt-badge-${i}`);
+    set('.yt-bio', 'yt-bio');
+    setAll('.yt-thumb-title', i => `yt-thumb-${i}`);
+    set('.yt-link', 'yt-link');
+
+    /* ── Testimonials */
+    set('.testi-heading', 'testi-heading');
+    set('.testi-sub',     'testi-sub');
+    setAll('.testi-role',  i => `testi-role-${i}`);
+    setAll('.testi-quote', i => `testi-quote-${i}`);
+    setAll('.testi-cert-tag', i => `cert-tag-${i}`, true);
+
+    /* ── Pricing eyebrow (SVG + span text) */
+    const eyebrowSpan = $('.pricing-eyebrow span');
+    if (eyebrowSpan && t['pricing-eyebrow']) eyebrowSpan.textContent = t['pricing-eyebrow'];
+    set('.pricing-title', 'pricing-title');
+    setAll('.p-desc',    i => `p-desc-${i}`);
+    setAll('.p-period',  i => `p-period-${i}`);
+    setAll('.p-btn',     i => `p-btn-${i}`);
+    set('.p-recommended-badge', 'p-badge');
+    /* Feature list items — each li has SVG + text node */
+    $$('.p-features').forEach((ul, ci) => {
+      ul.querySelectorAll('li').forEach((li, i) => setNode(li, t[`p-feat-${ci}-${i}`]));
+    });
+
+    /* ── Founder */
+    setHTML('.founder-quote', 'founder-quote');
+    set('.founder-bio', 'founder-bio');
+    setAll('.founder-stat-label', i => `founder-stat-${i}`);
+    set('.founder-disclaimer', 'founder-disclaimer');
+
+    /* ── Footer */
+    set('.footer-cta-heading', 'footer-cta-heading');
+    set('.footer-cta-sub',     'footer-cta-sub');
+    set('.footer-tagline',     'footer-tagline');
+    $$('.footer-col h4').forEach((el, i) => { const v = t[`footer-col-${i}`]; if (v) el.textContent = v; });
+    const footerCols = $$('.footer-col');
+    if (footerCols[1]) {
+      const links = footerCols[1].querySelectorAll('a');
+      if (links[0] && t['footer-col-1-a0']) links[0].textContent = t['footer-col-1-a0'];
+      if (links[1] && t['footer-col-1-a1']) links[1].textContent = t['footer-col-1-a1'];
+    }
+    if (footerCols[2]) {
+      const links = footerCols[2].querySelectorAll('a');
+      if (links[0] && t['footer-col-2-a0']) links[0].textContent = t['footer-col-2-a0'];
+      if (links[1] && t['footer-col-2-a1']) links[1].textContent = t['footer-col-2-a1'];
+      const sp = footerCols[2].querySelector('span');
+      if (sp && t['footer-col-2-s0']) sp.textContent = t['footer-col-2-s0'];
+    }
+    const soonEl = $('.footer-cta-soon');
+    if (soonEl && t['footer-soon']) soonEl.textContent = t['footer-soon'];
+    set('.footer-copy', 'footer-copy');
+
+    /* ── Rebuild text reveal */
+    buildReveal(lang);
+  }
+
+  /* ── Language dropdown ── */
+  const langWrap   = document.getElementById('langWrap');
+  const langToggle = document.getElementById('langToggle');
+  const langItems  = document.querySelectorAll('.lang-item');
+  let currentLang  = 'fr';
+
+  langToggle.addEventListener('click', e => {
+    e.stopPropagation();
+    langWrap.classList.toggle('open');
+  });
+
+  langItems.forEach(item => {
+    item.addEventListener('click', e => {
+      e.stopPropagation();
+      const lang = item.dataset.lang;
+      if (lang === currentLang) { langWrap.classList.remove('open'); return; }
+      currentLang = lang;
+      langItems.forEach(i => i.classList.toggle('active', i.dataset.lang === lang));
+      applyTranslations(lang);
+      langWrap.classList.remove('open');
+    });
+  });
+
+  document.addEventListener('click', () => langWrap.classList.remove('open'));
+
+  /* ── Scroll reveal — Fonctionnalités · Perf · Clients ── */
+  (function () {
+    /* Délais décalés par groupe (sélecteur, pas en secondes) */
+    const groups = [
+      ['.features-title',   0],
+      ['.f-card',           0.11],
+      ['.perf-title',       0],
+      ['.perf-sub',         0.12],
+      ['.perf-placeholder', 0.18],
+      ['.testi-header',     0],
+      ['.testi-card',       0.12],
+    ];
+    groups.forEach(([sel, step]) => {
+      document.querySelectorAll(sel).forEach((el, i) => {
+        el.style.transitionDelay = (step * i) + 's';
+      });
+    });
+
+    /* Fallback si IntersectionObserver indisponible */
+    if (!('IntersectionObserver' in window)) {
+      document.querySelectorAll('.reveal-on-scroll').forEach(el => el.classList.add('in-view'));
+      return;
+    }
+
+    const revObs = new IntersectionObserver((entries) => {
+      entries.forEach(e => {
+        if (e.isIntersecting) {
+          e.target.classList.add('in-view');
+          revObs.unobserve(e.target);
+        }
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+
+    document.querySelectorAll('.reveal-on-scroll').forEach(el => revObs.observe(el));
+  })();
+</script>
+
+<!-- ═══════════════ FOOTER ═══════════════ -->
+<footer class="site-footer">
+  <!-- CTA strip inside footer -->
+  <div class="footer-cta">
+    <h2 class="footer-cta-heading">Choisissez votre prochaine étape.</h2>
+    <p class="footer-cta-sub">Analysez vos performances avec Data ou automatisez votre trading avec EA.</p>
+    <div class="footer-cta-btns">
+      <a href="#" class="footer-cta-btn primary">Pro Trading Data</a>
+      <button class="footer-cta-btn secondary" disabled>
+        Pro Trading EA <span class="footer-cta-soon">Bientôt disponible</span>
+      </button>
+    </div>
+  </div>
+  <div class="footer-inner">
+    <!-- Branding -->
+    <div class="footer-brand">
+      <div class="footer-logo-wrap">
+        <div class="footer-logo-badge">
+          <img src="composant%20/image-2.png" alt="Pro Trading Data">
+        </div>
+        <span class="footer-logo-name">ProTradingData</span>
+      </div>
+      <p class="footer-tagline">Outils de trading professionnels pour les traders exigeants.</p>
+    </div>
+
+    <!-- Produits -->
+    <div class="footer-col">
+      <h4>Produits</h4>
+      <a href="#">ProTradingData</a>
+      <a class="coming-soon">ProTradingEA <span style="font-size:10px;opacity:0.6;">(bientôt)</span></a>
+    </div>
+
+    <!-- Ressources -->
+    <div class="footer-col">
+      <h4>Ressources</h4>
+      <a href="#">Tarifs</a>
+      <a href="#">Tableau de bord</a>
+    </div>
+
+    <!-- Légal -->
+    <div class="footer-col">
+      <h4>Légal</h4>
+      <a href="#">Conditions d'utilisation</a>
+      <a href="#">Politique de confidentialité</a>
+      <span>Gérer mes préférences cookies</span>
+    </div>
+  </div>
+
+  <div class="footer-bottom">
+    <span class="footer-copy">© 2026 ProTradingLabs. Tous droits réservés.</span>
+  </div>
+</footer>
+
+</body>
+</html>
